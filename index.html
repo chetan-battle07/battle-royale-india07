@@ -1,0 +1,109 @@
+
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Battle Royale India</title>
+<style>
+body {
+  margin: 0;
+  background: #101820;
+  color: white;
+  font-family: Arial;
+  text-align: center;
+  padding: 25px 15px;
+}
+h1 { color: #ffb000; }
+input, button {
+  padding: 14px;
+  margin: 8px;
+  border-radius: 8px;
+  border: 0;
+  font-size: 16px;
+}
+button {
+  background: #e99b12;
+  font-weight: bold;
+}
+#status { color: #5cff9b; }
+.panel {
+  background: #202d38;
+  padding: 20px;
+  border-radius: 12px;
+  margin-top: 25px;
+}
+</style>
+</head>
+<body>
+
+<h1>⚔️ BATTLE ROYALE INDIA</h1>
+<p>ONLINE MULTIPLAYER TEST</p>
+
+<div class="panel">
+  <input id="player" placeholder="Player Name">
+  <br>
+  <input id="room" placeholder="Room ID">
+  <br>
+  <button onclick="joinGame()">JOIN ROOM</button>
+  <h3 id="status">Connecting...</h3>
+  <p id="players">Players: 0</p>
+  <div id="events">Waiting for players...</div>
+</div>
+
+<script src="/socket.io/socket.io.js"></script>
+<script>
+const socket = io();
+let joined = false;
+let room = "";
+
+socket.on("connect", () => {
+  document.getElementById("status").innerText =
+    "Server Connected ✅";
+});
+
+socket.on("connect_error", () => {
+  document.getElementById("status").innerText =
+    "Connection Error";
+});
+
+function joinGame() {
+  const name = document.getElementById("player").value.trim();
+  room = document.getElementById("room").value.trim();
+
+  if (!name || !room) {
+    alert("Player Name aur Room ID bhariye");
+    return;
+  }
+
+  if (room.length > 30) {
+    alert("Room ID bahut lambi hai");
+    return;
+  }
+
+  socket.emit("joinRoom", room);
+  joined = true;
+  document.getElementById("status").innerText =
+    "Joining Room...";
+}
+
+socket.on("joinedRoom", data => {
+  document.getElementById("status").innerText =
+    "Room Joined Successfully ✅";
+  document.getElementById("events").innerText =
+    "Your Player ID: " + data.playerId;
+});
+
+socket.on("playerJoined", data => {
+  document.getElementById("events").innerText =
+    "New Player Joined: " + data.playerId;
+});
+
+socket.on("playerLeft", data => {
+  document.getElementById("events").innerText =
+    "Player Left: " + data.playerId;
+});
+</script>
+
+</body>
+</html>
