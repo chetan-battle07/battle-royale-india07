@@ -1,314 +1,413 @@
 
-"use strict";
+/* =================================
+   BATTLE ROYALE INDIA V10
+   3D GAME ENGINE
+================================= */
 
-// BATTLE ROYALE INDIA V10
+const canvas = document.createElement("canvas");
+canvas.id = "gameCanvas";
+document.body.appendChild(canvas);
 
-const statusText = document.getElementById("status");
-const menu = document.getElementById("menu");
-const gameCanvas = document.getElementById("game");
-const joinBtn = document.getElementById("joinBtn");
-const nameInput = document.getElementById("playerName");
-const roomInput = document.getElementById("roomCode");
+canvas.style.position = "fixed";
+canvas.style.inset = "0";
+canvas.style.width = "100%";
+canvas.style.height = "100%";
+canvas.style.zIndex = "1";
 
-let selectedMode = "Battle Royale";
-let socket = null;
-let scene, camera, renderer, player;
-let running = false;
-let moveX = 0;
-let moveZ = 0;
-let rotation = 0;
-let jumpSpeed = 0;
-let playerY = 0;
-let lastTime = 0;
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x87ceeb);
+scene.fog = new THREE.Fog(0x87ceeb, 40, 180);
 
-function setStatus(message) {
-  if (statusText) statusText.textContent = message;
-}
+const camera = new THREE.PerspectiveCamera(
+  70,
+  innerWidth / innerHeight,
+  0.1,
+  500
+);
 
-// MODE SELECTION
-
-document.querySelectorAll(".mode").forEach(button => {
-  button.addEventListener("click", () => {
-    document.querySelectorAll(".mode").forEach(b =>
-      b.classList.remove("selected")
-    );
-
-    button.classList.add("selected");
-    selectedMode = button.dataset.mode || button.textContent.trim();
-
-    setStatus("Selected: " + selectedMode);
-  });
+const renderer = new THREE.WebGLRenderer({
+  canvas,
+  antialias: true
 });
 
-// SETTINGS
+renderer.setSize(innerWidth, innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
 
-document.getElementById("settingsOpen")?.addEventListener("click", () => {
-  document.getElementById("settings").style.display = "block";
-});
+// LIGHT
+scene.add(new THREE.HemisphereLight(0xffffff, 0x556644, 2));
 
-document.getElementById("closeSettings")?.addEventListener("click", () => {
-  document.getElementById("settings").style.display = "none";
-});
+const sunlight = new THREE.DirectionalLight(0xffffff, 2);
+sunlight.position.set(30, 50, 20);
+sunlight.castShadow = true;
+scene.add(sunlight);
 
-// SERVER CONNECTION
+// GROUND
+const ground = new THREE.Mesh(
+  new THREE.PlaneGeometry(200, 200),
+  new THREE.MeshStandardMaterial({ color: 0x477b36 })
+);
 
-function connectServer() {
-  if (typeof io === "undefined") {
-    setStatus("Server connection library not loaded.");
-    return false;
-  }
+ground.rotation.x = -Math.PI / 2;
+ground.receiveShadow = true;
+scene.add(ground);
 
-  try {
-    socket = io(window.location.origin);
+// GRID
+const grid = new THREE.GridHelper(200, 40, 0x555555, 0x777777);
+grid.position.y = 0.02;
+scene.add(grid);
 
-    socket.on("connect", () => {
-      setStatus("Connected successfully!");
-    });
+// PLAYER
+const player = new THREE.Group();
+scene.add(player);
 
-    socket.on("connect_error", () => {
-      setStatus("Server connection error.");
-    });
+// BODY
+const body = new THREE.Mesh(
+  new THREE.BoxGeometry(0.65, 1, 0.35),
+  new THREE.MeshStandardMaterial({ color: 0x263c32 })
+);
+body.position.y = 1.2;
+body.castShadow = true;
+player.add(body);
 
-    socket.on("disconnect", () => {
-      setStatus("Disconnected from server.");
-    });
+// HEAD
+const head = new THREE.Mesh(
+  new THREE.SphereGeometry(0.25, 16, 16),
+  new THREE.MeshStandardMaterial({ color: 0xc58d65 })
+);
+head.position.y = 1.85;
+player.add(head);
 
-    return true;
-  } catch (error) {
-    setStatus("Connection failed: " + error.message);
-    return false;
-  }
+// LEGS
+const legs = [];
+
+for (let i = 0; i < 2; i++) {
+  const leg = new THREE.Mesh(
+    new THREE.BoxGeometry(0.22, 0.8, 0.25),
+    new THREE.MeshStandardMaterial({ color: 0x202a38 })
+  );
+
+  leg.position.set(i === 0 ? -0.18 : 0.18, 0.45, 0);
+  player.add(leg);
+  legs.push(leg);
 }
 
-// 3D PLAYER
-
-function createPlayer() {
-  const group = new THREE.Group();
-
-  const uniform = new THREE.MeshStandardMaterial({
-    color: 0x344b39
-  });
-
-  const skin = new THREE.MeshStandardMaterial({
-    color: 0xc58a60
-  });
-
-  function part(w, h, d, x, y, z, material) {
-    const mesh = new THREE.Mesh(
-      new THREE.BoxGeometry(w, h, d),
-      material
-    );
-    mesh.position.set(x, y, z);
-    group.add(mesh);
-    return mesh;
-  }
-
-  // Body
-  part(0.65, 0.9, 0.35, 0, 1.35, 0, uniform);
-
-  // Head
-  const head = new THREE.Mesh(
-    new THREE.SphereGeometry(0.27, 16, 16),
-    skin
+// ARMS
+for (let i = 0; i < 2; i++) {
+  const arm = new THREE.Mesh(
+    new THREE.BoxGeometry(0.2, 0.8, 0.22),
+    new THREE.MeshStandardMaterial({ color: 0x263c32 })
   );
-  head.position.y = 2;
-  group.add(head);
 
-  // Helmet
-  const helmet = new THREE.Mesh(
-    new THREE.SphereGeometry(0.29, 16, 12),
-    new THREE.MeshStandardMaterial({ color: 0x202b22 })
-  );
-  helmet.scale.y = 0.65;
-  helmet.position.y = 2.15;
-  group.add(helmet);
-
-  // Arms
-  part(0.2, 0.75, 0.22, -0.45, 1.35, 0, uniform);
-  part(0.2, 0.75, 0.22, 0.45, 1.35, 0, uniform);
-
-  // Legs
-  part(0.26, 0.85, 0.28, -0.18, 0.48, 0, uniform);
-  part(0.26, 0.85, 0.28, 0.18, 0.48, 0, uniform);
-
-  return group;
+  arm.position.set(i === 0 ? -0.48 : 0.48, 1.2, 0);
+  player.add(arm);
 }
 
-// CREATE 3D WORLD
+// GUN
+const gun = new THREE.Mesh(
+  new THREE.BoxGeometry(0.12, 0.12, 0.8),
+  new THREE.MeshStandardMaterial({ color: 0x171717 })
+);
+gun.position.set(0.45, 1.35, -0.35);
+player.add(gun);
 
-function createWorld() {
-  if (!window.THREE) {
-    setStatus("Three.js not loaded.");
-    return;
-  }
-
-  scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x87b5d0);
-
-  camera = new THREE.PerspectiveCamera(
-    65,
-    window.innerWidth / window.innerHeight,
-    0.1,
-    1000
+// BUILDINGS
+function createBuilding(x, z, w, h, d) {
+  const building = new THREE.Mesh(
+    new THREE.BoxGeometry(w, h, d),
+    new THREE.MeshStandardMaterial({ color: 0xb6a18b })
   );
 
-  renderer = new THREE.WebGLRenderer({
-    canvas: gameCanvas,
-    antialias: true
-  });
-
-  renderer.setSize(window.innerWidth, window.innerHeight);
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-
-  const light = new THREE.HemisphereLight(0xffffff, 0x526044, 2);
-  scene.add(light);
-
-  const sun = new THREE.DirectionalLight(0xffffff, 2);
-  sun.position.set(10, 20, 10);
-  scene.add(sun);
-
-  // Ground
-  const ground = new THREE.Mesh(
-    new THREE.PlaneGeometry(200, 200),
-    new THREE.MeshStandardMaterial({ color: 0x507b42 })
-  );
-
-  ground.rotation.x = -Math.PI / 2;
-  scene.add(ground);
-
-  // Buildings
-  for (let i = 0; i < 18; i++) {
-    const building = new THREE.Mesh(
-      new THREE.BoxGeometry(5, 4 + Math.random() * 5, 5),
-      new THREE.MeshStandardMaterial({
-        color: 0x9a8974
-      })
-    );
-
-    building.position.set(
-      Math.random() * 70 - 35,
-      building.geometry.parameters.height / 2,
-      Math.random() * 70 - 35
-    );
-
-    scene.add(building);
-  }
-
-  player = createPlayer();
-  scene.add(player);
-
-  camera.position.set(0, 4, 7);
-  camera.lookAt(player.position);
-
-  window.addEventListener("resize", resizeGame);
-
-  animate(0);
+  building.position.set(x, h / 2, z);
+  building.castShadow = true;
+  building.receiveShadow = true;
+  scene.add(building);
 }
 
-function resizeGame() {
-  if (!camera || !renderer) return;
+createBuilding(8, -10, 8, 5, 8);
+createBuilding(-12, -15, 10, 7, 8);
+createBuilding(18, 12, 9, 6, 9);
+createBuilding(-18, 14, 8, 5, 10);
 
-  camera.aspect = window.innerWidth / window.innerHeight;
-  camera.updateProjectionMatrix();
+// TREES
+function createTree(x, z) {
+  const trunk = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.25, 0.35, 2),
+    new THREE.MeshStandardMaterial({ color: 0x654321 })
+  );
 
-  renderer.setSize(window.innerWidth, window.innerHeight);
+  trunk.position.set(x, 1, z);
+  scene.add(trunk);
+
+  const leaves = new THREE.Mesh(
+    new THREE.SphereGeometry(1.5, 12, 12),
+    new THREE.MeshStandardMaterial({ color: 0x176b29 })
+  );
+
+  leaves.position.set(x, 2.7, z);
+  scene.add(leaves);
+}
+
+for (let i = 0; i < 30; i++) {
+  createTree(
+    Math.random() * 100 - 50,
+    Math.random() * 100 - 50
+  );
 }
 
 // MOVEMENT
+const keys = {};
+let moveX = 0;
+let moveZ = 0;
+let velocityY = 0;
+let grounded = true;
+let cameraAngle = 0;
+let cameraPitch = 0.15;
+let bullets = [];
+let firing = false;
 
-function animate(time) {
-  requestAnimationFrame(animate);
+window.addEventListener("keydown", e => {
+  keys[e.key.toLowerCase()] = true;
+});
 
-  if (!player) return;
+window.addEventListener("keyup", e => {
+  keys[e.key.toLowerCase()] = false;
+});
 
-  const delta = Math.min((time - lastTime) / 1000, 0.05);
-  lastTime = time;
+// MOBILE CONTROLS
+const controls = document.createElement("div");
 
-  player.position.x += moveX * delta * 5;
-  player.position.z += moveZ * delta * 5;
+controls.innerHTML = `
+<style>
+#gameControls button {
+ background:rgba(20,20,20,.65);
+ color:white;
+ border:2px solid white;
+ border-radius:50%;
+ font-size:17px;
+ width:65px;
+ height:65px;
+ touch-action:none;
+}
+#gameControls {
+ position:fixed;
+ inset:0;
+ z-index:5;
+ pointer-events:none;
+}
+#gameControls button,#gameControls #joystick {
+ pointer-events:auto;
+}
+#joystick {
+ position:absolute;
+ bottom:25px;
+ left:25px;
+ width:125px;
+ height:125px;
+ border:2px solid white;
+ border-radius:50%;
+ background:#ffffff25;
+ touch-action:none;
+}
+#stick {
+ position:absolute;
+ width:48px;
+ height:48px;
+ border-radius:50%;
+ background:#ffffffaa;
+ left:37px;
+ top:37px;
+}
+#actions {
+ position:absolute;
+ right:25px;
+ bottom:25px;
+ display:flex;
+ gap:12px;
+ flex-direction:column;
+}
+</style>
+<div id="gameControls">
+ <div id="joystick"><div id="stick"></div></div>
+ <div id="actions">
+  <button id="fireBtn">FIRE</button>
+  <button id="jumpBtn">JUMP</button>
+  <button id="runBtn">RUN</button>
+ </div>
+</div>`;
 
-  if (Math.abs(moveX) + Math.abs(moveZ) > 0) {
-    player.rotation.y = Math.atan2(moveX, moveZ);
-  }
+document.body.appendChild(controls);
 
-  if (playerY > 0 || jumpSpeed > 0) {
-    playerY += jumpSpeed * delta;
-    jumpSpeed -= 12 * delta;
+const joystick = document.getElementById("joystick");
+const stick = document.getElementById("stick");
 
-    if (playerY < 0) {
-      playerY = 0;
-      jumpSpeed = 0;
-    }
-  }
+joystick.addEventListener("pointerdown", e => {
+ joystick.setPointerCapture(e.pointerId);
+ updateJoystick(e);
+});
 
-  player.position.y = playerY;
+joystick.addEventListener("pointermove", e => {
+ if (e.buttons) updateJoystick(e);
+});
 
-  camera.position.x = player.position.x;
-  camera.position.y = player.position.y + 4;
-  camera.position.z = player.position.z + 7;
+function updateJoystick(e) {
+ const rect = joystick.getBoundingClientRect();
+ let x = e.clientX - rect.left - 62.5;
+ let y = e.clientY - rect.top - 62.5;
 
-  camera.lookAt(
-    player.position.x,
-    player.position.y + 1,
-    player.position.z
-  );
+ const length = Math.hypot(x, y);
+ if (length > 42) {
+   x *= 42 / length;
+   y *= 42 / length;
+ }
 
-  renderer.render(scene, camera);
+ stick.style.transform = `translate(${x}px,${y}px)`;
+ moveX = x / 42;
+ moveZ = y / 42;
 }
 
-// START MATCH
+function stopJoystick() {
+ moveX = 0;
+ moveZ = 0;
+ stick.style.transform = "translate(0px,0px)";
+}
 
-joinBtn.addEventListener("click", () => {
-  const playerName = nameInput.value.trim() || "Player";
-  const roomCode = roomInput.value.trim() || "INDIA1";
+joystick.addEventListener("pointerup", stopJoystick);
+joystick.addEventListener("pointercancel", stopJoystick);
 
-  if (!socket || !socket.connected) {
-    setStatus("Connecting to server...");
+document.getElementById("jumpBtn").onclick = () => {
+ if (grounded) {
+  velocityY = 7;
+  grounded = false;
+ }
+};
 
-    if (typeof io !== "undefined") {
-      if (!socket) connectServer();
-      else socket.connect();
-    } else {
-      setStatus("Server library unavailable.");
-    }
+document.getElementById("runBtn").onclick = () => {
+ keys.run = !keys.run;
+};
 
-    return;
-  }
+document.getElementById("fireBtn").onpointerdown = () => {
+ firing = true;
+};
 
-  setStatus("Connected successfully! Preparing game...");
+document.getElementById("fireBtn").onpointerup = () => {
+ firing = false;
+};
 
-  if (socket.connected) {
-    socket.emit("joinRoom", {
-      name: playerName,
-      room: roomCode,
-      mode: selectedMode
-    });
-  }
+// CAMERA TOUCH
+let lastX = 0;
+let lastY = 0;
 
-  menu.style.display = "none";
-  gameCanvas.style.display = "block";
-
-  createWorld();
+canvas.addEventListener("pointerdown", e => {
+ lastX = e.clientX;
+ lastY = e.clientY;
 });
 
-// BASIC KEYBOARD CONTROLS
+canvas.addEventListener("pointermove", e => {
+ if (e.buttons) {
+  cameraAngle -= (e.clientX - lastX) * 0.005;
+  cameraPitch += (e.clientY - lastY) * 0.003;
+  cameraPitch = Math.max(-0.3, Math.min(0.8, cameraPitch));
+  lastX = e.clientX;
+  lastY = e.clientY;
+ }
+});
 
-window.addEventListener("keydown", event => {
-  if (event.key === "w" || event.key === "ArrowUp") moveZ = -1;
-  if (event.key === "s" || event.key === "ArrowDown") moveZ = 1;
-  if (event.key === "a" || event.key === "ArrowLeft") moveX = -1;
-  if (event.key === "d" || event.key === "ArrowRight") moveX = 1;
+// FIRE
+function shoot() {
+ const direction = new THREE.Vector3(0, 0, -1);
+ direction.applyQuaternion(player.quaternion);
 
-  if (event.code === "Space" && jumpSpeed === 0) {
-    jumpSpeed = 7;
+ const bullet = new THREE.Mesh(
+  new THREE.SphereGeometry(0.08, 8, 8),
+  new THREE.MeshBasicMaterial({ color: 0xffff00 })
+ );
+
+ bullet.position.copy(player.position);
+ bullet.position.y += 1.4;
+ bullet.userData.velocity = direction.multiplyScalar(1.2);
+
+ scene.add(bullet);
+ bullets.push(bullet);
+}
+
+// ANIMATION
+let lastShot = 0;
+let clock = new THREE.Clock();
+
+function animate() {
+ requestAnimationFrame(animate);
+
+ const delta = Math.min(clock.getDelta(), 0.05);
+
+ let forward = moveZ;
+ let sideways = moveX;
+
+ if (keys.w) forward -= 1;
+ if (keys.s) forward += 1;
+ if (keys.a) sideways -= 1;
+ if (keys.d) sideways += 1;
+
+ const speed = keys.run ? 8 : 4;
+
+ const dx = sideways * speed * delta;
+ const dz = forward * speed * delta;
+
+ player.position.x += dx * Math.cos(cameraAngle) -
+                      dz * Math.sin(cameraAngle);
+
+ player.position.z += dx * Math.sin(cameraAngle) +
+                      dz * Math.cos(cameraAngle);
+
+ if (Math.abs(dx) + Math.abs(dz) > 0.001) {
+  player.rotation.y = cameraAngle + Math.atan2(sideways, -forward);
+ }
+
+ velocityY -= 18 * delta;
+ player.position.y += velocityY * delta;
+
+ if (player.position.y <= 0) {
+  player.position.y = 0;
+  velocityY = 0;
+  grounded = true;
+ }
+
+ if (firing && performance.now() - lastShot > 250) {
+  shoot();
+  lastShot = performance.now();
+ }
+
+ bullets.forEach((bullet, i) => {
+  bullet.position.addScaledVector(bullet.userData.velocity, 1);
+  if (bullet.position.distanceTo(player.position) > 100) {
+   scene.remove(bullet);
+   bullets.splice(i, 1);
   }
+ });
+
+ // THIRD PERSON CAMERA
+ const cameraDistance = 7;
+
+ camera.position.set(
+  player.position.x + Math.sin(cameraAngle) * cameraDistance,
+  player.position.y + 4 + cameraPitch * 2,
+  player.position.z + Math.cos(cameraAngle) * cameraDistance
+ );
+
+ camera.lookAt(
+  player.position.x,
+  player.position.y + 1.3,
+  player.position.z
+ );
+
+ renderer.render(scene, camera);
+}
+
+animate();
+
+// RESIZE
+window.addEventListener("resize", () => {
+ camera.aspect = innerWidth / innerHeight;
+ camera.updateProjectionMatrix();
+ renderer.setSize(innerWidth, innerHeight);
 });
-
-window.addEventListener("keyup", () => {
-  moveX = 0;
-  moveZ = 0;
-});
-
-// INITIAL CONNECTION
-
-connectServer();
