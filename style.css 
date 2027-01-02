@@ -1,0 +1,165 @@
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  background: #101820;
+  color: white;
+  font-family: Arial, sans-serif;
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+#menu {
+  width: 100%;
+  min-height: 100vh;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 15px;
+  background: linear-gradient(145deg, #101820, #263746);
+}
+
+.brand {
+  font-size: 25px;
+  font-weight: bold;
+  color: #ffbd35;
+  text-align: center;
+  margin-top: 15px;
+}
+
+.event {
+  color: #ffe28a;
+  font-weight: bold;
+  text-align: center;
+}
+
+.lobbyCard {
+  width: 100%;
+  max-width: 400px;
+  min-height: 190px;
+  border: 2px solid #d99a28;
+  border-radius: 15px;
+  background: linear-gradient(135deg, #263b4c, #111923);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 12px;
+  padding: 15px;
+}
+
+.soldierPreview {
+  font-size: 65px;
+}
+
+.rank {
+  color: #ffd45a;
+  font-weight: bold;
+}
+
+input {
+  width: 100%;
+  max-width: 400px;
+  padding: 14px;
+  border: 1px solid #d99a28;
+  border-radius: 8px;
+  background: #172532;
+  color: white;
+  font-size: 16px;
+}
+
+.modes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  width: 100%;
+  max-width: 400px;
+}
+
+button {
+  padding: 13px;
+  border: none;
+  border-radius: 8px;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+.mode {
+  background: #34495e;
+  color: white;
+}
+
+.mode.selected {
+  background: #d18a20;
+  color: #111;
+  border: 2px solid #ffe08a;
+}
+
+.start {
+  width: 100%;
+  max-width: 400px;
+  padding: 17px;
+  background: linear-gradient(90deg, #ff9d00, #ffd04b);
+  color: #171717;
+  font-size: 20px;
+}
+
+.settingsBtn {
+  width: 100%;
+  max-width: 400px;
+  background: #25394a;
+  color: white;
+}
+
+#status {
+  color: #8ee6a4;
+  text-align: center;
+}
+
+.small {
+  color: #9daab5;
+  font-size: 12px;
+}
+
+#game {
+  display: none;
+  width: 100%;
+  height: 100vh;
+}
+
+#settings {
+  position: fixed;
+  inset: 10%;
+  z-index: 10;
+  background: #1c2b38;
+  border: 2px solid orange;
+  border-radius: 15px;
+  padding: 25px;
+  color: white;
+}
+
+#settings h2 {
+  margin-bottom: 20px;
+}
+
+#settings label {
+  display: block;
+  margin-bottom: 12px;
+}
+
+#settings button {
+  margin-top: 20px;
+  background: orange;
+}
+
+@media (orientation: landscape) {
+  #menu {
+    min-height: 100vh;
+    overflow-y: auto;
+  }
+}
