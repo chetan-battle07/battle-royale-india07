@@ -1,109 +1,81 @@
 
-<!DOCTYPE html>
-<html lang="hi">
+<html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Battle Royale India</title>
-<style>
-body {
-  margin: 0;
-  background: #101820;
-  color: white;
-  font-family: Arial;
-  text-align: center;
-  padding: 25px 15px;
-}
-h1 { color: #ffb000; }
-input, button {
-  padding: 14px;
-  margin: 8px;
-  border-radius: 8px;
-  border: 0;
-  font-size: 16px;
-}
-button {
-  background: #e99b12;
-  font-weight: bold;
-}
-#status { color: #5cff9b; }
-.panel {
-  background: #202d38;
-  padding: 20px;
-  border-radius: 12px;
-  margin-top: 25px;
-}
-</style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Battle Royale India V10</title>
+<link rel="stylesheet" href="style.css">
+<script src="/socket.io/socket.io.js"></script>
 </head>
 <body>
 
-<h1>⚔️ BATTLE ROYALE INDIA</h1>
-<p>ONLINE MULTIPLAYER TEST</p>
+<!-- LOBBY -->
+<div id="menu">
+  <div class="brand">BATTLE ROYALE INDIA</div>
+  <div class="event">✦ NEW YEAR EVENT 2027 ✦</div>
 
-<div class="panel">
-  <input id="player" placeholder="Player Name">
-  <br>
-  <input id="room" placeholder="Room ID">
-  <br>
-  <button onclick="joinGame()">JOIN ROOM</button>
-  <h3 id="status">Connecting...</h3>
-  <p id="players">Players: 0</p>
-  <div id="events">Waiting for players...</div>
+  <div class="lobbyCard">
+    <div class="soldierPreview">⚔️</div>
+    <h2>WELCOME SOLDIER</h2>
+    <p>BR RANK · BRONZE I</p>
+    <div class="rank">★ BR RANK ★</div>
+  </div>
+
+  <input id="playerName" maxlength="14" placeholder="Player Name" value="Player">
+  <input id="roomCode" maxlength="12" placeholder="Room Code" value="INDIA1">
+
+  <div class="modes">
+    <button class="mode selected" data-mode="Battle Royale">BR</button>
+    <button class="mode" data-mode="Classic">CLASSIC</button>
+    <button class="mode" data-mode="CS">CS</button>
+    <button class="mode" data-mode="Lone Wolf">LONE WOLF</button>
+  </div>
+
+  <button id="joinBtn" class="start">START MATCH</button>
+  <button id="settingsOpen" class="settingsBtn">⚙ CUSTOM SETTINGS</button>
+  <p id="status">Ready to connect</p>
+  <p class="small">V10 · Multiplayer Test Build</p>
 </div>
 
-<script src="/socket.io/socket.io.js"></script>
-<script>
-const socket = io();
-let joined = false;
-let room = "";
+<!-- SETTINGS -->
+<div id="settings">
+  <div class="settingsBox">
+    <h2>CUSTOM SETTINGS</h2>
+    <label>Camera Sensitivity <span id="sensValue">5</span></label>
+    <input id="sensitivity" type="range" min="1" max="10" value="5">
+    <label>Movement Speed</label>
+    <input id="moveSpeed" type="range" min="5" max="20" value="11">
+    <button id="settingsClose">SAVE SETTINGS</button>
+  </div>
+</div>
 
-socket.on("connect", () => {
-  document.getElementById("status").innerText =
-    "Server Connected ✅";
-});
+<!-- GAME -->
+<canvas id="game"></canvas>
 
-socket.on("connect_error", () => {
-  document.getElementById("status").innerText =
-    "Connection Error";
-});
+<!-- HUD -->
+<div id="hud">
+  <div id="roomLabel">ROOM: INDIA1</div>
+  <div id="playerLabel">PLAYERS: 1</div>
+  <div id="ammo">AMMO: 30 / 120</div>
+  <div id="message">WELCOME SOLDIER</div>
 
-function joinGame() {
-  const name = document.getElementById("player").value.trim();
-  room = document.getElementById("room").value.trim();
+  <div id="crosshair">+</div>
 
-  if (!name || !room) {
-    alert("Player Name aur Room ID bhariye");
-    return;
-  }
+  <div id="joystick">
+    <div id="stick"></div>
+  </div>
 
-  if (room.length > 30) {
-    alert("Room ID bahut lambi hai");
-    return;
-  }
+  <div id="actions">
+    <button id="jumpBtn">JUMP</button>
+    <button id="crouchBtn">CROUCH</button>
+    <button id="aimBtn">AIM</button>
+    <button id="fireBtn">FIRE</button>
+    <button id="reloadBtn">RELOAD</button>
+  </div>
 
-  socket.emit("joinRoom", room);
-  joined = true;
-  document.getElementById("status").innerText =
-    "Joining Room...";
-}
+  <button id="leaveBtn">LEAVE</button>
+</div>
 
-socket.on("joinedRoom", data => {
-  document.getElementById("status").innerText =
-    "Room Joined Successfully ✅";
-  document.getElementById("events").innerText =
-    "Your Player ID: " + data.playerId;
-});
-
-socket.on("playerJoined", data => {
-  document.getElementById("events").innerText =
-    "New Player Joined: " + data.playerId;
-});
-
-socket.on("playerLeft", data => {
-  document.getElementById("events").innerText =
-    "Player Left: " + data.playerId;
-});
-</script>
-
+<script type="module" src="game.js"></script>
 </body>
 </html>
